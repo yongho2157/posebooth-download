@@ -31,8 +31,8 @@
   h2 { font-size: 15px; font-weight: 700; color: var(--muted); margin: 0 0 10px; }
   .frame { background: var(--paper); padding: 10px; border-radius: 4px; }
   .frame img, .frame video { display: block; width: 100%; height: auto; background: #2A2926; }
-  .strip { display: flex; flex-direction: column; gap: 8px; }
-  .strip a { display: block; }
+  .strip { max-width: 300px; margin: 0 auto; }
+  .strip.wide { max-width: none; }
   .save {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     margin-top: 12px; min-height: 52px; border-radius: 14px;
@@ -57,8 +57,9 @@
 
   <section id="photoSection" hidden>
     <h2>사진</h2>
-    <div class="frame strip" id="photos"></div>
-    <p class="tip">사진을 누르면 한 장씩 저장할 수 있어요. 아이폰은 사진을 길게 누르면 '사진 앱에 추가'로 바로 저장돼요.</p>
+    <div class="frame strip"><img id="photo" alt="포즈부스 네 컷 사진"></div>
+    <a id="photoSave" class="save" href="#">사진 저장</a>
+    <p class="tip">아이폰은 사진을 길게 누르면 '사진 앱에 추가'로 바로 저장돼요.</p>
   </section>
 
   <section id="videoSection" hidden>
@@ -96,28 +97,27 @@
       show($("missing"), !photoOk && !videoOk);
     };
 
-    // 8컷 모드는 고른 네 장(cut1~cut4.jpg), 한 장 모드는 photo.jpg를 올린다. 있는 것만 위에서부터 보여 준다.
-    const names = ["cut1.jpg", "cut2.jpg", "cut3.jpg", "cut4.jpg", "photo.jpg"];
-    let pending = names.length;
-    let anyPhoto = false;
-    names.forEach((name, i) => {
-      const link = document.createElement("a");
-      link.href = fileUrl(name, true);
-      link.hidden = true;
-      const img = document.createElement("img");
-      img.alt = `포즈부스 사진 ${i + 1}`;
-      img.onload = () => { link.hidden = false; anyPhoto = true; done(); };
-      img.onerror = () => { link.remove(); done(); };
-      img.src = fileUrl(name, false);
-      link.appendChild(img);
-      $("photos").appendChild(link);
-    });
-    function done() {
-      if (--pending > 0) return;
-      photoOk = anyPhoto;
-      show($("photoSection"), anyPhoto);
+    // 8컷 모드는 네 컷을 이어 붙인 한 장(strip.jpg), 한 장 모드는 photo.jpg를 올린다. 앞에서부터 있는 것을 보여 준다.
+    const names = ["strip.jpg", "photo.jpg"];
+    const img = $("photo");
+    let tried = 0;
+    img.onload = () => {
+      // 가로로 넓은 프레임(와이드)은 좁은 스트립 폭에 가두지 않는다.
+      img.parentElement.classList.toggle("wide", img.naturalWidth > img.naturalHeight);
+      $("photoSave").href = fileUrl(names[tried], true);
+      photoOk = true;
+      show($("photoSection"), true);
       settle();
-    }
+    };
+    img.onerror = () => {
+      if (++tried < names.length) {
+        img.src = fileUrl(names[tried], false);
+      } else {
+        photoOk = false;
+        settle();
+      }
+    };
+    img.src = fileUrl(names[0], false);
 
     const video = $("video");
     video.onloadedmetadata = () => { videoOk = true; show($("videoSection"), true); settle(); };
